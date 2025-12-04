@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catch Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <table>
+        <caption>Catch</caption>
+        <tbody>
+        </tbody>
+    </table>
+
+    <p><input type="button" value="Start"></p>
+
+    <p>Your piece: <span id="playerPiece">-</span></p>
+    <p id="message"></p>
+
+    <table id="score">
+    <caption>Score</caption>
+    <tr>
+        <th>Player 1</th>
+        <th>Player 2</th>
+    </tr>
+    <tr>
+        <td id="score1" class="score-value">0</td>
+        <td id="score2" class="score-value">0</td>
+    </tr>
+</table>
+
+    
+    <script type="module" src="GUI.js"></script>
+</body>
+</html>

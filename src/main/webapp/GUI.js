@@ -1,0 +1,170 @@
+import Cell from "./Cell.js";
+
+class GUI {
+    constructor() {
+        this.ws = null;
+        this.player = null;
+        this.currentTurn = null;
+        this.color = {
+            PLAYER1: "black",
+            PLAYER2: "red",
+            P1_MARKED: "rgba(0,0,0,0.2)",
+            P2_MARKED: "rgba(255,0,0,0.2)",
+        };
+    }
+
+    coordinates(cell) {
+        const x = cell.parentNode.rowIndex;
+        const y = cell.cellIndex;
+        return new Cell(x, y);
+    }
+
+    setMessage(msg) {
+        document.getElementById("message").textContent = msg;
+    }
+
+    updateScore(player1Score, player2Score) {
+        const score1 = document.getElementById("score1");
+        const score2 = document.getElementById("score2");
+
+        if (score1.textContent != player1Score) {
+            score1.textContent = player1Score;
+            score1.classList.add("score-updated");
+            setTimeout(() => score1.classList.remove("score-updated"), 500);
+        }
+
+        if (score2.textContent != player2Score) {
+            score2.textContent = player2Score;
+            score2.classList.add("score-updated");
+            setTimeout(() => score2.classList.remove("score-updated"), 500);
+        }
+    }
+
+    play(event) {
+        if (this.player !== this.currentTurn) {
+            this.setMessage("It's not your turn!");
+            return;
+        }
+
+        const cellDestino = event.currentTarget;
+        const cell = this.coordinates(cellDestino);
+
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify(cell));
+        }
+    }
+
+    printBoard(matrix) {
+        const table = document.querySelector("table tbody");
+        for (let i = 0; i < matrix.length; i++) {
+            for (let j = 0; j < matrix[i].length; j++) {
+                const td = table.rows[i].cells[j];
+                td.innerHTML = "";
+                td.className = "";
+                td.onclick = this.play.bind(this);
+                td.style.backgroundColor = "";
+
+                const state = matrix[i][j];
+                if (state === "PLAYER1" || state === "PLAYER2") {
+                    td.innerHTML = `<div class="piece" style="background-color: ${this.color[state]}"></div>`;
+                }
+                if (state === "P1_MARKED" || state === "P2_MARKED") {
+                    td.classList.add("marked");
+                    td.textContent = "X";
+                    td.style.backgroundColor = this.color[state];
+                }
+            }
+        }
+    }
+
+    unsetEvents() {
+        document.querySelectorAll("td").forEach((td) => (td.onclick = undefined));
+    }
+
+    readData(evt) {
+        const data = JSON.parse(evt.data);
+        console.log("Data received:", data);
+
+        let player1Score = 0;
+        let player2Score = 0;
+
+        if (data.score) {
+            if (data.score.PLAYER1 !== undefined && data.score.PLAYER2 !== undefined) {
+                player1Score = data.score.PLAYER1;
+                player2Score = data.score.PLAYER2;
+            } else if (data.score.player1 !== undefined && data.score.player2 !== undefined) {
+                player1Score = data.score.player1;
+                player2Score = data.score.player2;
+            } else if (Array.isArray(data.score) && data.score.length >= 2) {
+                player1Score = data.score[0];
+                player2Score = data.score[1];
+            }
+
+            this.updateScore(player1Score, player2Score);
+        }
+
+        switch (data.connectionType) {
+            case "OPEN":
+                this.player = data.turn;
+                document.getElementById("playerPiece").textContent = this.player;
+                this.setMessage("Waiting for opponent...");
+                break;
+
+            case "MESSAGE":
+                if (data.board) this.printBoard(data.board);
+                if (data.turn) {
+                    this.currentTurn = data.turn;
+                    const msg = data.turn === this.player ? "Your turn." : "Opponent's turn.";
+                    this.setMessage(msg + (data.message ? " " + data.message : ""));
+                }
+                break;
+
+            case "ENDGAME":
+                if (data.board) this.printBoard(data.board);
+                if (data.winner === "DRAW") this.setMessage("Draw!");
+                else if (data.winner === this.player) this.setMessage("You win!");
+                else this.setMessage("You lose!");
+                this.unsetEvents();
+                if (this.ws) {
+                    this.ws.close();
+                    this.ws = null;
+                }
+                break;
+
+            case "ERROR":
+                alert(data.message || "Illegal move!");
+                break;
+        }
+    }
+
+    startGame() {
+        if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+            this.ws = new WebSocket("ws://localhost:8080/catch-game/catch");
+            this.ws.onopen = () => console.log("Connected to WebSocket");
+            this.ws.onerror = (e) => console.error("WebSocket error:", e);
+            this.ws.onmessage = this.readData.bind(this);
+            this.ws.onclose = () => this.setMessage("Connection closed.");
+        }
+    }
+
+    init() {
+        const button = document.querySelector("input[type='button']");
+        button.onclick = this.startGame.bind(this);
+
+        const tbody = document.querySelector("tbody");
+        tbody.innerHTML = "";
+        for (let i = 0; i < 8; i++) {
+            const tr = document.createElement("tr");
+            tbody.appendChild(tr);
+            for (let j = 0; j < 8; j++) {
+                const td = document.createElement("td");
+                tr.appendChild(td);
+            }
+        }
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const gui = new GUI();
+    gui.init();
+});
