@@ -37,7 +37,7 @@ public class Endpoint {
     @OnMessage
     public void onMessage(Session session, String msg) throws IOException {
         try {
-            // parse JSON simples
+            
             String[] parts = msg.replaceAll("[{}\"]","").split(",");
             int x=0,y=0;
             for(String p: parts){
