@@ -13,6 +13,9 @@ public class Catch {
     private final CellState[][] board;
 
     public Catch(int rows, int cols) {
+        if (rows < 2 || cols < 2) {
+            throw new IllegalArgumentException("Board dimensions must be at least 2x2");
+        }
         this.rows = rows;
         this.cols = cols;
         this.board = new CellState[rows][cols];
@@ -24,6 +27,7 @@ public class Catch {
     }
 
     public Winner move(Player p, int x, int y) {
+        if (p == null) throw new IllegalArgumentException("Player is required");
         if (p != turn) throw new IllegalArgumentException("It's not your turn");
 
         int x2 = x + (p == Player.PLAYER1 ? 1 : 0);
@@ -127,6 +131,10 @@ public class Catch {
         return x>=0 && x<rows && y>=0 && y<cols;
     }
 
-    public CellState[][] getBoard() { return board; }
+    public CellState[][] getBoard() {
+        CellState[][] copy = new CellState[rows][cols];
+        for (int i = 0; i < rows; i++) copy[i] = board[i].clone();
+        return copy;
+    }
     public Player getTurn() { return turn; }
 }

@@ -18,11 +18,21 @@ public class MoveMessageDecoder implements Decoder.Text<Cell> {
 
     @Override
     public Cell decode(final String textMessage) throws DecodeException {
-        return JsonbBuilder.create().fromJson(textMessage, Cell.class);
+        try (var jsonb = JsonbBuilder.create()) {
+            Cell cell = jsonb.fromJson(textMessage, Cell.class);
+            if (cell == null) throw new DecodeException(textMessage, "Move cannot be null");
+            return cell;
+        } catch (DecodeException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new DecodeException(textMessage, "Move must be a JSON object with integer x and y coordinates", e);
+        } catch (Exception e) {
+            throw new DecodeException(textMessage, "Could not decode move", e);
+        }
     }
 
     @Override
     public boolean willDecode(String s) {
-        return true;
+        return s != null && !s.isBlank();
     }
 }

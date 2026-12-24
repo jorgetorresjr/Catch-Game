@@ -5,6 +5,7 @@ class GUI {
         this.ws = null;
         this.player = null;
         this.currentTurn = null;
+        this.gameEnded = false;
         this.color = {
             PLAYER1: "black",
             PLAYER2: "red",
@@ -41,6 +42,10 @@ class GUI {
     }
 
     play(event) {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            this.setMessage("Connect to a game first.");
+            return;
+        }
         if (this.player !== this.currentTurn) {
             this.setMessage("It's not your turn!");
             return;
@@ -49,14 +54,14 @@ class GUI {
         const cellDestino = event.currentTarget;
         const cell = this.coordinates(cellDestino);
 
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify(cell));
-        }
+        this.ws.send(JSON.stringify(cell));
     }
 
     printBoard(matrix) {
-        const table = document.querySelector("table tbody");
+        const table = document.querySelector("#board tbody");
+        if (!Array.isArray(matrix) || matrix.length !== table.rows.length) return;
         for (let i = 0; i < matrix.length; i++) {
+            if (!Array.isArray(matrix[i]) || matrix[i].length !== table.rows[i].cells.length) return;
             for (let j = 0; j < matrix[i].length; j++) {
                 const td = table.rows[i].cells[j];
                 td.innerHTML = "";
@@ -82,8 +87,13 @@ class GUI {
     }
 
     readData(evt) {
-        const data = JSON.parse(evt.data);
-        console.log("Data received:", data);
+        let data;
+        try {
+            data = JSON.parse(evt.data);
+        } catch {
+            this.setMessage("Received an invalid message from the server.");
+            return;
+        }
 
         let player1Score = 0;
         let player2Score = 0;
@@ -103,9 +113,9 @@ class GUI {
             this.updateScore(player1Score, player2Score);
         }
 
-        switch (data.connectionType) {
+        switch (data.connectionType || data.type) {
             case "OPEN":
-                this.player = data.turn;
+                this.player = data.turn || data.player;
                 document.getElementById("playerPiece").textContent = this.player;
                 this.setMessage("Waiting for opponent...");
                 break;
@@ -126,8 +136,8 @@ class GUI {
                 else this.setMessage("You lose!");
                 this.unsetEvents();
                 if (this.ws) {
+                    this.gameEnded = true;
                     this.ws.close();
-                    this.ws = null;
                 }
                 break;
 
@@ -139,11 +149,20 @@ class GUI {
 
     startGame() {
         if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
-            this.ws = new WebSocket("ws://localhost:8080/catch-game/catch");
+            this.gameEnded = false;
+            this.player = null;
+            this.currentTurn = null;
+            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            const contextPath = new URL(".", window.location.href).pathname.replace(/\/$/, "");
+            const endpoint = `${protocol}//${window.location.host}${contextPath}/catch`;
+            this.ws = new WebSocket(endpoint);
             this.ws.onopen = () => console.log("Connected to WebSocket");
-            this.ws.onerror = (e) => console.error("WebSocket error:", e);
+            this.ws.onerror = () => this.setMessage("Could not connect to the game server.");
             this.ws.onmessage = this.readData.bind(this);
-            this.ws.onclose = () => this.setMessage("Connection closed.");
+            this.ws.onclose = () => {
+                if (!this.gameEnded) this.setMessage("Connection closed.");
+                this.ws = null;
+            };
         }
     }
 
@@ -151,7 +170,7 @@ class GUI {
         const button = document.querySelector("input[type='button']");
         button.onclick = this.startGame.bind(this);
 
-        const tbody = document.querySelector("tbody");
+        const tbody = document.querySelector("#board tbody");
         tbody.innerHTML = "";
         for (let i = 0; i < 8; i++) {
             const tr = document.createElement("tr");
